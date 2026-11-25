@@ -45,7 +45,7 @@ OCR エンジンと生成AIの使い方を切り替えて、同じ書類を読�
 
 ```bash
 python3 -m venv --system-site-packages .venv      # PaddleOCR を共有するなら system-site-packages
-.venv/bin/pip install docling ocrmypdf pymupdf mcp python-multipart httpx "fastapi>=0.120" uvicorn paddleocr paddlepaddle
+.venv/bin/pip install docling ocrmypdf pypdfium2 reportlab mcp python-multipart httpx "fastapi>=0.120" uvicorn paddleocr paddlepaddle
 .venv/bin/python samples/make_samples.py
 .venv/bin/python -m uvicorn kocrwork.app:app --port 18348      # 画面 http://localhost:18348/
 .venv/bin/python -m kocrwork samples/order_fax_hand.png --engine paddleocr --llm vision   # コマンド
@@ -73,8 +73,8 @@ python3 -m venv --system-site-packages .venv      # PaddleOCR を共有するな
 
 ## ライセンス
 
-本体は MIT。同梱・利用している部品: PaddleOCR（Apache-2.0）・Tesseract（Apache-2.0）・OCRmyPDF（MPL-2.0）・Docling（MIT）・PyMuPDF（AGPL-3.0／商用ライセンスあり）・フォント Yomogi / Zen Kurenaido（SIL OFL）。
+本体は MIT。同梱・利用している部品: PaddleOCR（Apache-2.0）・Tesseract（Apache-2.0）・OCRmyPDF（MPL-2.0）・Docling（MIT）・pypdfium2（Apache-2.0 / BSD-3-Clause・PDFを画像に）・reportlab（BSD・見本のPDFを作る）・フォント Yomogi / Zen Kurenaido（SIL OFL）。
 **MinerU は同梱しない**（一定規模以上の会社には別の商用ライセンスが要る）。使う場合は利用者が自分で入れる。
-**PyMuPDF は AGPL** なので、製品として配る場合は pypdfium2 などへの置き換えか、商用ライセンスを検討する。
+PyMuPDF（AGPL-3.0／有償の商用ライセンス）は 2026-11-25 に外した。PDF→画像は pypdfium2、見本PDFの作成は reportlab。AGPL の部品を足さないこと。
 
 株式会社エクスブリッジ（名古屋市） https://exbridge.jp/

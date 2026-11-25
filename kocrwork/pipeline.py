@@ -50,14 +50,15 @@ def profiles() -> dict:
 
 def load_pages(path: str) -> list[Image.Image]:
     if path.lower().endswith('.pdf'):
-        import pymupdf
-        doc = pymupdf.open(path)
+        # PDF→画像は pypdfium2（Apache-2.0 / BSD-3-Clause）。PyMuPDF は AGPL か有償の商用ライセンスなので使わない（2026-11-25）。
+        import pypdfium2 as pdfium
+        doc = pdfium.PdfDocument(path)
         pages = []
-        for i, pg in enumerate(doc):
-            if i >= C.MAX_PAGES:
-                break
-            pix = pg.get_pixmap(dpi=C.DPI)
-            pages.append(Image.frombytes('RGB', (pix.width, pix.height), pix.samples))
+        try:
+            for i in range(min(len(doc), C.MAX_PAGES)):
+                pages.append(doc[i].render(scale=C.DPI / 72).to_pil().convert('RGB'))
+        finally:
+            doc.close()
         return pages
     im = Image.open(path)
     im.load()

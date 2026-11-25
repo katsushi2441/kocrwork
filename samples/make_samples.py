@@ -181,35 +181,41 @@ if __name__ == '__main__':
     main()
 
 
-def digital_pdf():
-    """Excel や販売管理から書き出した風の、文字の層がある PDF（Docling の得意な形）。"""
-    import pymupdf
+def digital_pdf(out=None):
+    """Excel や販売管理から書き出した風の、文字の層がある PDF（Docling の得意な形）。
+    reportlab（BSD）で作る。PyMuPDF は AGPL か有償の商用ライセンスなので使わない（2026-11-25）。"""
+    from reportlab.pdfgen import canvas
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+    pdfmetrics.registerFont(UnicodeCIDFont('HeiseiKakuGo-W5'))
     o = ORDERS['order_print']
     sub, tax, tot = totals(o)
-    doc = pymupdf.open()
-    pg = doc.new_page(width=595, height=842)
-    pg.insert_font(fontname='noto', fontfile='/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc')
-    t = lambda x, y, s, size=10: pg.insert_text((x, y), s, fontname='noto', fontsize=size)
+    H = 842
+    cv = canvas.Canvas(out or os.path.join(HERE, 'order_digital.pdf'), pagesize=(595, H))
+    def t(x, y, s, size=10):  # 座標は上から（PyMuPDF 版と同じ数字のまま使う）
+        cv.setFont('HeiseiKakuGo-W5', size); cv.drawString(x, H - y, s)
+    def rect(x0, y0, x1, y1):
+        cv.rect(x0, H - y1, x1 - x0, y1 - y0, stroke=1, fill=0)
     t(250, 60, '注 文 書', 18)
     t(40, 95, SELLER + '　御中', 11)
     t(380, 95, '注文番号  ' + o['order_no']); t(380, 112, '注文日  ' + o['order_date'].replace('-', '/'))
     y = 140
     for k, v in (('発注者', o['buyer']['company']), ('ご担当', o['buyer']['person']), ('電話', o['buyer']['tel']),
                  ('FAX', o['buyer']['fax']), ('納品先', o['ship_to']), ('希望納期', o['due_date'].replace('-', '/'))):
-        pg.draw_rect(pymupdf.Rect(40, y - 13, 555, y + 5)); t(46, y, k); t(130, y, v); y += 18
+        rect(40, y - 13, 555, y + 5); t(46, y, k); t(130, y, v); y += 18
     y += 20
     xs = [40, 100, 300, 360, 400, 470, 555]
     heads = ['品番', '品名', '数量', '単位', '単価', '金額']
     rows = [heads] + [[i['code'], i['name'], str(i['qty']), i['unit'], f"{i['price']:,}", f"{i['qty'] * i['price']:,}"] for i in o['items']]
     for r in rows:
         for j, c in enumerate(r):
-            pg.draw_rect(pymupdf.Rect(xs[j], y - 13, xs[j + 1], y + 5)); t(xs[j] + 4, y, c)
+            rect(xs[j], y - 13, xs[j + 1], y + 5); t(xs[j] + 4, y, c)
         y += 18
     for k, v in (('小計', sub), ('消費税（8%）', tax), ('合計', tot)):
-        pg.draw_rect(pymupdf.Rect(400, y - 13, 555, y + 5)); t(404, y, k); t(475, y, f'{v:,}'); y += 18
+        rect(400, y - 13, 555, y + 5); t(404, y, k); t(475, y, f'{v:,}'); y += 18
     y += 20; t(40, y, '備考'); t(40, y + 18, o['note'])
     t(120, 810, 'この注文書は Kurage OCR Work のデモ用の見本です（会社名・品目は架空）。', 8)
-    doc.save(os.path.join(HERE, 'order_digital.pdf'))
+    cv.showPage(); cv.save()
 
 
 if __name__ == '__main__':
