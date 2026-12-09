@@ -156,8 +156,11 @@ class Paddle(Engine):
             from paddleocr import PaddleOCR
             # 速さの既定（2026-10-03 実測・CPU16コア・A4 200dpi）: 既定の検出モデル 40秒 → 軽い検出（mobile_det）＋12スレッドで 17秒。
             # 読み取り（rec）の精度はほぼ同じ。KOCR_PADDLE_DET で検出モデルを戻せる。oneDNN は Paddle 3.3 で落ちるので切る
-            Paddle._ocr = PaddleOCR(lang='japan', device='cpu', enable_mkldnn=False,
+            # モデルを名前で指定すると lang は無視される（PaddleOCR が警告を出す）ので、lang は書かず読み取りのモデルも名前で決める。
+            # PP-OCRv6_medium_rec は PaddleOCR 3.7 が lang='japan' で選ぶモデルと同じ（日本語・中国語・英語ほか）。KOCR_PADDLE_REC で替えられる
+            Paddle._ocr = PaddleOCR(device='cpu', enable_mkldnn=False,
                                     text_detection_model_name=os.environ.get('KOCR_PADDLE_DET', 'PP-OCRv5_mobile_det'),
+                                    text_recognition_model_name=os.environ.get('KOCR_PADDLE_REC', 'PP-OCRv6_medium_rec'),
                                     cpu_threads=int(os.environ.get('KOCR_PADDLE_THREADS', '12')),
                                     use_doc_orientation_classify=False, use_doc_unwarping=False,
                                     use_textline_orientation=False)
