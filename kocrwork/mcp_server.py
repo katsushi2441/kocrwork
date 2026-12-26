@@ -43,13 +43,19 @@ def read_document(path: str, engine: str = 'paddleocr', llm: str = 'text', profi
 @mcp.tool()
 def register_order(data: dict, source: str = '', engine: str = '', llm: str = '') -> dict:
     """取り出した注文の内容（read_document の fields）を受注台帳に登録する。設定があれば基幹へ JSON を送る。"""
-    return store.register(data, source=source, engine=engine, llm=llm, sid='mcp')
+    return store.register(data, source=source, engine=engine, llm=llm, sid='mcp', by='AI（MCP）')
 
 
 @mcp.tool()
 def list_orders(limit: int = 20) -> list[dict]:
-    """MCP から登録した受注の一覧（新しい順）。"""
+    """受注の一覧（新しい順）。KOCR_LEDGER=shared なら画面と同じ台帳、既定では MCP から登録した分だけ。"""
     return store.list_orders(limit, 'mcp')
+
+
+@mcp.tool()
+def resend_order(order_id: int) -> dict:
+    """送り先（KOCR_WEBHOOK）への送信に失敗した受注を送り直す。"""
+    return store.resend(order_id, 'mcp')
 
 
 if __name__ == '__main__':

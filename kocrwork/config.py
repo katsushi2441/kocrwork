@@ -28,6 +28,12 @@ TEXT_MODEL = E('KOCR_TEXT_MODEL', 'gemma4:12b-it-qat')
 VISION_MODEL = E('KOCR_VISION_MODEL', 'gemma4:12b-it-qat')
 LLM_LABEL = E('KOCR_LLM_LABEL', 'gemma4（ローカル）')
 WEBHOOK = E('KOCR_WEBHOOK', '')                                  # 受注登録したら JSON を POST する先（基幹・kintone 中継など）
+WEBHOOK_TRIES = max(1, int(E('KOCR_WEBHOOK_TRIES', '3')))          # 送り先へ送る回数（失敗したら間をあけて送り直す）
+# 受注の台帳の分け方。viewer＝見る人（ブラウザ）ごと（公開デモ用の既定）／shared＝全員で1つ（社内で使うとき。MCP も同じ台帳）
+LEDGER = E('KOCR_LEDGER', 'viewer') if E('KOCR_LEDGER', 'viewer') in ('viewer', 'shared') else 'viewer'
+# ログイン（Basic 認証）。KOCR_USERS="名前:パスワード,名前:パスワード" を書くと、画面と API の全部に入るのに要る。誰が登録・削除したかが台帳に残る
+USERS = dict(u.split(':', 1) for u in E('KOCR_USERS', '').split(',') if ':' in u)
+RATE_PER_HOUR = int(E('KOCR_RATE_PER_HOUR', '30'))                # 読み取りの回数の上限（同じ IP から1時間に）。0 で上限なし
 MAX_MB = int(E('KOCR_MAX_MB', '10'))
 MAX_PAGES = int(E('KOCR_MAX_PAGES', '3'))
 DPI = int(E('KOCR_DPI', '200'))

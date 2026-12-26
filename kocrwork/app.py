@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import base64
 import html as H
 import io
 import json
@@ -91,8 +92,22 @@ def _cleanup():
         JOBS.pop(k, None)
 
 
+def _user(req: Request) -> str:
+    """Basic 認証で入った人の名前（KOCR_USERS を書いたときだけ）。"""
+    a = req.headers.get('authorization', '')
+    if not C.USERS or not a.lower().startswith('basic '):
+        return ''
+    try:
+        u, pw = base64.b64decode(a[6:]).decode('utf-8').split(':', 1)
+    except Exception:
+        return ''
+    return u if u in C.USERS and secrets.compare_digest(C.USERS[u], pw) else ''
+
+
 @app.middleware('http')
 async def sid_cookie(req: Request, call_next):
+    if C.USERS and not _user(req) and not req.url.path.startswith('/static/'):
+        return Response('ログインが要ります', status_code=401, headers={'WWW-Authenticate': 'Basic realm="Kurage OCR Work", charset="UTF-8"'})
     resp = await call_next(req)
     if not _sid(req):
         resp.set_cookie('kocr_sid', secrets.token_hex(12), max_age=86400 * 30, httponly=True, samesite='lax')
@@ -153,10 +168,11 @@ async def run(req: Request):
     llm = b.get('llm') if b.get('llm') in P.LLM_MODES else 'none'
     prof = b.get('profile') if b.get('profile') in P.profiles() else 'order'
     ip = _ip(req)
-    hits = [t for t in RATE.get(ip, []) if time.time() - t < 3600]
-    if len(hits) >= 30:
-        raise HTTPException(429, '1時間に30回までです。しばらくしてからお試しください')
-    RATE[ip] = hits + [time.time()]
+    if C.RATE_PER_HOUR > 0:
+        hits = [t for t in RATE.get(ip, []) if time.time() - t < 3600]
+        if len(hits) >= C.RATE_PER_HOUR:
+            raise HTTPException(429, f'1時間に{C.RATE_PER_HOUR}回までです。しばらくしてからお試しください')
+        RATE[ip] = hits + [time.time()]
     jid = uuid.uuid4().hex[:16]
     JOBS[jid] = {'id': jid, 'src': src, 'engines': engines, 'llm': llm, 'profile': prof, 'state': 'queued',
                  'results': [], 'progress': '順番を待っています', 'current': '', 'created': time.time(), 'error': ''}
@@ -192,18 +208,30 @@ async def add_order(req: Request):
     if not isinstance(data, dict):
         raise HTTPException(400, 'data がありません')
     return store.register(data, source=str(b.get('source', ''))[:200], profile=str(b.get('profile', 'order')),
-                          engine=str(b.get('engine', '')), llm=str(b.get('llm', '')), sid=_sid(req) or 'anon')
+                          engine=str(b.get('engine', '')), llm=str(b.get('llm', '')), sid=_sid(req) or 'anon', by=_user(req))
 
 
 @app.get('/api/orders')
-def orders(req: Request):
-    return {'orders': store.list_orders(50, _sid(req) or 'anon'), 'webhook': bool(C.WEBHOOK)}
+def orders(req: Request, limit: int = 50, failed: int = 0):
+    return {'orders': store.list_orders(max(0, min(limit, 1000)), _sid(req) or 'anon', failed_only=bool(failed)),
+            'webhook': bool(C.WEBHOOK), 'ledger': C.LEDGER, 'user': _user(req)}
 
 
 @app.delete('/api/orders/{oid}')
 def del_order(oid: int, req: Request):
-    store.delete(oid, _sid(req) or 'anon')
-    return {'ok': True}
+    return {'ok': store.delete(oid, _sid(req) or 'anon', by=_user(req))}
+
+
+@app.get('/api/orders/deleted')
+def deleted(req: Request):
+    """消した受注の記録（いつ・誰が消したか）。"""
+    return {'orders': store.deleted_orders(_sid(req) or 'anon')}
+
+
+@app.post('/api/orders/{oid}/resend')
+def resend(oid: int, req: Request):
+    """送り先への送信をやり直す。"""
+    return store.resend(oid, _sid(req) or 'anon')
 
 
 @app.get('/api/orders.csv')

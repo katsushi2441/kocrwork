@@ -35,7 +35,20 @@ OCR エンジンと生成AIの使い方を切り替えて、同じ書類を読�
 1. **書類の種類を足す**: `profiles/order.json` をコピーして `profiles/invoice.json` などにし、`fields`（見出しの語 `rule` つき）と `items`（明細の列）を書き換える。画面の入力欄・生成AIへの指示・規則での拾い方がすべて変わる。`extends` で既存の設定を引き継げる。
 2. **合う読み方を探す**: 画面で「全部で読み比べる」を押し、生成AIの使い方を3通り試す。客先の書類の正解を `samples/truth.json` の形で用意すれば一致率も出る。
 3. **既定を決める**: プロファイルの `default_engine` / `default_llm` に書く。
-4. **受注の送り先をつなぐ**: `.env` に `KOCR_WEBHOOK=https://…` を書くと、登録のたびに `{"created","source","order"}` を POST する。基幹や kintone へは、この JSON を受ける中継を1本書く。
+4. **受注の送り先をつなぐ**: `.env` に `KOCR_WEBHOOK=https://…` を書くと、登録のたびに `{"created","source","order"}` を POST する。基幹や kintone へは、この JSON を受ける中継を1本書く。送れなかったときは `KOCR_WEBHOOK_TRIES`（既定 3）回まで間をあけて送り直し、結果を台帳に残す。失敗した受注は一覧の「送り直す」か `POST api/orders/{id}/resend` で送り直せる。
+
+## 社内で使うときの設定（2026-12-27）
+
+公開デモの既定のままだと、台帳は見る人（ブラウザ）ごとに分かれ、ログインも無い。社内で受注の仕事に使うときは `.env` に次を書く。
+
+| 設定 | 意味 |
+|---|---|
+| `KOCR_LEDGER=shared` | 台帳を全員で1つにする（既定 `viewer`＝見る人ごと）。MCP から登録した受注も同じ台帳に入る |
+| `KOCR_USERS=sato:パスワード,suzuki:パスワード` | 画面と API の全部に Basic 認証を付ける。誰が登録したか・消したかが台帳と CSV に残る。必ず HTTPS の内側で使う |
+| `KOCR_RATE_PER_HOUR=0` | 読み取りの回数の上限（同じ IP から1時間に。既定 30・0 で上限なし） |
+| `KOCR_WEBHOOK_TRIES=3` | 送り先へ送る回数 |
+
+一覧の「消す」は行を消さず、消した日時と人を残す（`GET api/orders/deleted` で見られる）。CSV は台帳の全部（消したものを除く）で、最後の2列が「登録した人」「送り先への送信」。
 
 ## エンジンを足す
 
@@ -61,15 +74,16 @@ python3 -m venv --system-site-packages .venv      # PaddleOCR を共有するな
 {"mcpServers":{"kocrwork":{"command":"/path/to/kocrwork/.venv/bin/python","args":["-m","kocrwork.mcp_server"]}}}
 ```
 
-道具: `list_engines` / `read_document(path, engine, llm, profile)` / `register_order(data)` / `list_orders`
+道具: `list_engines` / `read_document(path, engine, llm, profile)` / `register_order(data)` / `list_orders` / `resend_order(order_id)`。登録した人は「AI（MCP）」と残る。`KOCR_LEDGER=shared` なら画面と同じ台帳
 
 ## HTTP API
 
 - `GET api/meta` … エンジン・生成AIの使い方・書類の種類・見本
 - `POST api/upload`（multipart `file`）→ `{src}`
 - `POST api/run {src, engines[], llm, profile}` → `{job}` → `GET api/job/{job}`（読み取りは時間がかかるので非同期）
-- `POST api/orders {data}` / `GET api/orders` / `GET api/orders.csv` / `DELETE api/orders/{id}`
-- 受注の台帳は見る人（cookie）ごとに分かれる。公開デモで他人の登録は見えない。上げたファイルは24時間で消える。
+- `POST api/orders {data}` / `GET api/orders?limit=50&failed=0` / `GET api/orders.csv` / `DELETE api/orders/{id}` / `GET api/orders/deleted` / `POST api/orders/{id}/resend`
+- 既定（`KOCR_LEDGER=viewer`）では、受注の台帳は見る人（cookie）ごとに分かれる。公開デモで他人の登録は見えない。社内で使うときは上の「社内で使うときの設定」。上げたファイルは24時間で消える。
+- 試験: `.venv/bin/python tests/test_ledger.py`（台帳・ログイン・送り直し・上限。OCR は動かさない）
 
 ## ライセンス
 
