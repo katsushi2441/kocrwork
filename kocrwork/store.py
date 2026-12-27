@@ -114,6 +114,28 @@ def deleted_orders(sid='local', limit=200) -> list[dict]:
     return [dict(r, data=json.loads(r['data'])) for r in rows]
 
 
+def to_csv_profile(profile: str, sid='local') -> str:
+    """書類の種類（profiles/*.json）ごとの CSV。列はその種類の項目と明細の列（アンケートはがき・申込書など、注文書でない書類用）。
+    明細の無い種類は1件を1行に、明細のある種類は明細1行を1行にする。台帳の全部（消したものを除く）のうち、その種類で登録したものだけ。"""
+    from .pipeline import profiles
+    p = profiles().get(profile)
+    if not p:
+        raise KeyError(profile)
+    fs, its = p.get('fields') or [], p.get('items') or []
+    b = io.StringIO()
+    w = csv.writer(b)
+    w.writerow(['登録ID', '登録日時'] + [f['label'] for f in fs] + [i['label'] for i in its] + ['登録した人', '送り先への送信'])
+    for o in reversed(list_orders(0, sid)):
+        if (o.get('profile') or 'order') != profile:
+            continue
+        d = o['data']
+        head = [o['id'], o['created']] + [d.get(f['key']) for f in fs]
+        tail = [o.get('created_by') or '', o.get('webhook') or '']
+        for it in ((d.get('items') or [{}]) if its else [{}]):
+            w.writerow(head + [it.get(i['key']) for i in its] + tail)
+    return '\ufeff' + b.getvalue()
+
+
 def to_csv(sid='local') -> str:
     """明細1行を1行にした CSV（基幹への取り込み用）。台帳の全部（消したものを除く）。"""
     b = io.StringIO()

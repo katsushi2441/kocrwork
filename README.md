@@ -13,7 +13,7 @@ OCR エンジンと生成AIの使い方を切り替えて、同じ書類を読�
 | OCR エンジン | `tesseract` / `ocrmypdf`（Tesseract＋OCRmyPDF） / `paddleocr` / `docling` / `llm-vision`（生成AIで直接読む） / `mineru`（追加の部品） | 画面・API の `engines` |
 | 生成AIの使い方 | `none`（使わない・規則で拾う） / `text`（OCR の文字から項目に） / `vision`（画像を直接見て項目に） | 画面・API の `llm` |
 | 生成AIの置き場所 | ローカルの Ollama（既定 gemma4） / OpenAI 互換 API | `.env` の `KOCR_LLM_KIND` ほか |
-| 取り出す項目 | `profiles/*.json`（注文書・手書きFAX・全文だけ） | ファイルを1つ足す |
+| 取り出す項目 | `profiles/*.json`（注文書・手書きFAX・アンケートはがきの見本・全文だけ） | ファイルを1つ足す |
 | 受注の送り先 | 台帳（SQLite）＋CSV／`KOCR_WEBHOOK` に JSON を POST | `.env` |
 
 ## 見本での実測（正解との一致率・2026-10-03）
@@ -32,7 +32,7 @@ OCR エンジンと生成AIの使い方を切り替えて、同じ書類を読�
 
 ## 客先で組み替える手順
 
-1. **書類の種類を足す**: `profiles/order.json` をコピーして `profiles/invoice.json` などにし、`fields`（見出しの語 `rule` つき）と `items`（明細の列）を書き換える。画面の入力欄・生成AIへの指示・規則での拾い方がすべて変わる。`extends` で既存の設定を引き継げる。
+1. **書類の種類を足す**: `profiles/order.json` をコピーして `profiles/invoice.json` などにし、`fields`（見出しの語 `rule` つき）と `items`（明細の列）を書き換える。画面の入力欄・生成AIへの指示・規則での拾い方がすべて変わる。`extends` で既存の設定を引き継げる。注文書と項目が違う種類（アンケートはがき・申込書など）は、`api/orders.csv?profile=<key>` でその種類の項目を列にした CSV を書き出せる（画面の「CSVで書き出す」も、選んでいる種類に合わせて切り替わる）。見本は `profiles/enquete_hagaki.json`。画面のボタンや一覧の言葉は「受注」のままなので、言葉を変えるのはカスタマイズ。
 2. **合う読み方を探す**: 画面で「全部で読み比べる」を押し、生成AIの使い方を3通り試す。客先の書類の正解を `samples/truth.json` の形で用意すれば一致率も出る。
 3. **既定を決める**: プロファイルの `default_engine` / `default_llm` に書く。
 4. **受注の送り先をつなぐ**: `.env` に `KOCR_WEBHOOK=https://…` を書くと、登録のたびに `{"created","source","order"}` を POST する。基幹や kintone へは、この JSON を受ける中継を1本書く。送れなかったときは `KOCR_WEBHOOK_TRIES`（既定 3）回まで間をあけて送り直し、結果を台帳に残す。失敗した受注は一覧の「送り直す」か `POST api/orders/{id}/resend` で送り直せる。
@@ -81,7 +81,7 @@ python3 -m venv --system-site-packages .venv      # PaddleOCR を共有するな
 - `GET api/meta` … エンジン・生成AIの使い方・書類の種類・見本
 - `POST api/upload`（multipart `file`）→ `{src}`
 - `POST api/run {src, engines[], llm, profile}` → `{job}` → `GET api/job/{job}`（読み取りは時間がかかるので非同期）
-- `POST api/orders {data}` / `GET api/orders?limit=50&failed=0` / `GET api/orders.csv` / `DELETE api/orders/{id}` / `GET api/orders/deleted` / `POST api/orders/{id}/resend`
+- `POST api/orders {data}` / `GET api/orders?limit=50&failed=0` / `GET api/orders.csv`（`?profile=<key>` でその種類の項目を列に） / `DELETE api/orders/{id}` / `GET api/orders/deleted` / `POST api/orders/{id}/resend`
 - 既定（`KOCR_LEDGER=viewer`）では、受注の台帳は見る人（cookie）ごとに分かれる。公開デモで他人の登録は見えない。社内で使うときは上の「社内で使うときの設定」。上げたファイルは24時間で消える。
 - 試験: `.venv/bin/python tests/test_ledger.py`（台帳・ログイン・送り直し・上限。OCR は動かさない）
 

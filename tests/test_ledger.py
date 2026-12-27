@@ -113,4 +113,24 @@ C, S = load()
 importlib.reload(A)
 cl = TestClient(A.app)
 ok(cl.get('/api/orders').status_code == 200, '既定はログインなし（公開デモ）')
+# 7. 書類の種類ごとの CSV（アンケートはがきなど注文書でない書類・2026-12-27）
+C, S = load(KOCR_LEDGER='shared')
+S.register({'receipt_no': 'R-1', 'name': '架空 太郎', 'q1': '5', 'q3': 'とても良い', 'items': []}, profile='enquete_hagaki', sid='a', by='佐藤')
+S.register(ORDER, sid='a')
+csv_e = S.to_csv_profile('enquete_hagaki', 'a')
+head = csv_e.lstrip('\ufeff').splitlines()[0]
+ok(head.startswith('登録ID,登録日時,受付番号') and '設問1（満足度）' in head and head.endswith('登録した人,送り先への送信'), 'アンケートの項目が列になる')
+ok(csv_e.count('R-1') == 1 and 'A-1' not in csv_e and '佐藤' in csv_e, 'その種類で登録したものだけ')
+ok('A-1' in S.to_csv('a'), '既定の CSV は注文書の形のまま')
+try:
+    S.to_csv_profile('nai', 'a'); ok(False, '無い種類')
+except KeyError:
+    ok(True, '無い種類は KeyError')
+importlib.reload(A)
+cl = TestClient(A.app)
+r = cl.get('/api/orders.csv?profile=enquete_hagaki')
+ok(r.status_code == 200 and 'kocrwork-enquete_hagaki.csv' in r.headers['content-disposition'] and 'R-1' in r.text, 'API で種類ごとの CSV')
+ok(cl.get('/api/orders.csv?profile=../x').status_code == 404, '無い種類は 404')
+m = {p['key']: p['csv'] for p in cl.get('/api/meta').json()['profiles']}
+ok(m['order'] == 'api/orders.csv' and m['fax_hand'] == 'api/orders.csv' and m['enquete_hagaki'] == 'api/orders.csv?profile=enquete_hagaki', '画面の CSV のリンクが種類に合う')
 print(f'OK（{N} 件）')

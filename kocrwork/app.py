@@ -116,10 +116,13 @@ async def sid_cookie(req: Request, call_next):
 
 @app.get('/api/meta')
 def meta():
+    ORDER_KEYS = [f.get('key') for f in P.profiles().get('order', {}).get('fields', [])]
     return {'brand': C.BRAND, 'llm_label': C.LLM_LABEL, 'engines': E.list_engines(),
             'llm_modes': P.LLM_MODES,
             'profiles': [{k: p.get(k) for k in ('key', 'label', 'note', 'default_engine', 'default_llm')} | {
-                'fields': p.get('fields', []), 'items': p.get('items', [])} for p in P.profiles().values()],
+                'fields': p.get('fields', []), 'items': p.get('items', []),
+                'csv': 'api/orders.csv' if [f.get('key') for f in p.get('fields', [])] == ORDER_KEYS else 'api/orders.csv?profile=' + p['key']}
+                for p in P.profiles().values()],
             'samples': [{'name': k, 'label': v} for k, v in P.SAMPLE_INFO.items() if os.path.exists(os.path.join(P.SAMPLES, k))],
             'limits': {'mb': C.MAX_MB, 'pages': C.MAX_PAGES}}
 
@@ -235,7 +238,15 @@ def resend(oid: int, req: Request):
 
 
 @app.get('/api/orders.csv')
-def orders_csv(req: Request):
+def orders_csv(req: Request, profile: str = ''):
+    """profile を付けると、その書類の種類の項目を列にした CSV（付けなければ注文書の形の CSV）。"""
+    if profile:
+        try:
+            body = store.to_csv_profile(profile, _sid(req) or 'anon')
+        except KeyError:
+            raise HTTPException(404, 'その書類の種類はありません')
+        return Response(body, media_type='text/csv; charset=utf-8',
+                        headers={'Content-Disposition': f'attachment; filename="kocrwork-{profile}.csv"'})
     return Response(store.to_csv(_sid(req) or 'anon'), media_type='text/csv; charset=utf-8',
                     headers={'Content-Disposition': 'attachment; filename="kocrwork-orders.csv"'})
 

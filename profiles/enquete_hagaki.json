@@ -1,0 +1,22 @@
+{
+ "key": "enquete_hagaki",
+ "label": "アンケートはがき（見本の設定）",
+ "note": "返信はがきのアンケートを読む見本の設定。設問はキャンペーンごとに違うので、このファイルを写して項目の名前と見出しの語を書き換える。登録すると、この種類の項目を列にした CSV で書き出せる。",
+ "default_engine": "paddleocr",
+ "default_llm": "vision",
+ "fields": [
+  {"key": "receipt_no", "label": "受付番号", "rule": ["受付番号", "No."]},
+  {"key": "answer_date", "label": "記入日", "type": "date", "rule": ["記入日", "日付"]},
+  {"key": "name", "label": "お名前", "rule": ["お名前", "氏名"]},
+  {"key": "zip", "label": "郵便番号", "rule": ["郵便番号", "〒"]},
+  {"key": "address", "label": "ご住所", "rule": ["ご住所", "住所"]},
+  {"key": "tel", "label": "電話", "type": "tel", "rule": ["電話", "TEL"]},
+  {"key": "age", "label": "年代", "rule": ["年代", "年齢"]},
+  {"key": "gender", "label": "性別", "rule": ["性別"]},
+  {"key": "q1", "label": "設問1（満足度）", "rule": ["満足度", "Q1", "問1"]},
+  {"key": "q2", "label": "設問2（知ったきっかけ）", "rule": ["きっかけ", "Q2", "問2"]},
+  {"key": "q3", "label": "設問3（ご意見）", "rule": ["ご意見", "ご感想", "Q3", "問3"]},
+  {"key": "consent", "label": "案内を受け取る同意", "rule": ["同意", "案内"]}
+ ],
+ "items": []
+}

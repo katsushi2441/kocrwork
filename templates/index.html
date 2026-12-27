@@ -146,7 +146,7 @@ footer{margin-top:30px;background:#fff;border-top:1px solid var(--line);padding-
 
  <section class="step" aria-labelledby="s4"><h2 id="s4"><span class="n">4</span>受注の一覧（あなたが登録した分だけ表示）</h2>
   <div class="tw"><table class="orders"><thead><tr><th>受注ID</th><th>登録日時</th><th>注文番号</th><th>発注者</th><th>希望納期</th><th>明細</th><th>合計</th><th>読み方</th><th></th></tr></thead><tbody id="olist"><tr><td colspan="9" class="note">まだありません。</td></tr></tbody></table></div>
-  <p style="margin:10px 0 0"><a class="btn ghost sm" href="api/orders.csv">CSVで書き出す（基幹への取り込み用）</a> <span class="note" id="hooknote"></span></p>
+  <p style="margin:10px 0 0"><a class="btn ghost sm" id="csvlink" href="api/orders.csv">CSVで書き出す（基幹への取り込み用）</a> <span class="note" id="hooknote"></span></p>
  </section>
 
  <section aria-labelledby="ab" style="margin-top:26px"><h2 id="ab">客先でOCRのデモを即興で組むためのフレームワーク</h2>
@@ -199,7 +199,7 @@ function up(file){
 }
 function setProfile(k){$('profile').value=k;onProfile()}
 function setEngine(k){var r=document.querySelector('input[name=eng][value="'+k+'"]');if(r&&!r.disabled)r.checked=true}
-function onProfile(){var p=prof();$('profnote').textContent=p.note||'';setEngine(p.default_engine);var l=document.querySelector('input[name=llm][value="'+p.default_llm+'"]');if(l)l.checked=true}
+function onProfile(){var p=prof();$('profnote').textContent=p.note||'';if(p.csv)$('csvlink').href=p.csv;setEngine(p.default_engine);var l=document.querySelector('input[name=llm][value="'+p.default_llm+'"]');if(l)l.checked=true}
 
 function drawOpts(){
  $('profile').innerHTML=META.profiles.map(function(p){return '<option value="'+esc(p.key)+'">'+esc(p.label)+'</option>'}).join('');
