@@ -133,4 +133,34 @@ ok(r.status_code == 200 and 'kocrwork-enquete_hagaki.csv' in r.headers['content-
 ok(cl.get('/api/orders.csv?profile=../x').status_code == 404, '無い種類は 404')
 m = {p['key']: p['csv'] for p in cl.get('/api/meta').json()['profiles']}
 ok(m['order'] == 'api/orders.csv' and m['fax_hand'] == 'api/orders.csv' and m['enquete_hagaki'] == 'api/orders.csv?profile=enquete_hagaki', '画面の CSV のリンクが種類に合う')
+# 8. 中身まで消す（キャンペーンが終わった個人データ・2026-12-27）
+C, S = load(KOCR_LEDGER='shared')
+e1 = S.register({'name': '架空 花子', 'address': '架空県1-2', 'items': []}, profile='enquete_hagaki', source='hagaki1.png', sid='a', by='佐藤')
+e2 = S.register({'name': '架空 次郎', 'items': []}, profile='enquete_hagaki', sid='a')
+o1 = S.register(ORDER, sid='a')
+try:
+    S.purge('a'); ok(False, '絞らずに消せてはいけない')
+except ValueError:
+    ok(True, '絞らないと消さない')
+ok(S.purge('a', by='鈴木', profile='enquete_hagaki') == 2, '種類で絞って中身を消す')
+ok('架空' not in S.to_csv_profile('enquete_hagaki', 'a') and len(S.list_orders(0, 'a')) == 1, '一覧と CSV から外れる')
+d = {r['id']: r for r in S.deleted_orders('a')}
+ok(d[e1['id']]['data'] == {} and d[e1['id']]['purged_by'] == '鈴木' and d[e1['id']]['deleted_by'] == '鈴木', '中身は空・消した人が残る')
+with S.db() as c:
+    ok(c.execute('SELECT source FROM orders WHERE id=?', (e1['id'],)).fetchone()[0] == '', '元のファイル名も消える')
+ok(S.purge('a', profile='enquete_hagaki') == 0, '二度は数えない')
+ok(S.purge('a', ids=[o1['id']], before='2000-01-01') == 0, 'before より新しいものは消さない')
+importlib.reload(A)
+cl = TestClient(A.app)
+ok(cl.post('/api/orders/purge', json={}).status_code == 400, 'API: 絞らないと 400')
+ok(cl.post('/api/orders/purge', json={'profile': 'nai'}).status_code == 404, 'API: 無い種類は 404')
+ok(cl.post('/api/orders/purge', json={'ids': [o1['id']]}).json()['purged'] == 1, 'API: ID で中身を消す')
+
+# 9. MCP の登録に書類の種類を渡せる
+import kocrwork.mcp_server as M
+importlib.reload(M)
+r = M.register_order({'name': '架空', 'items': []}, profile='enquete_hagaki')
+ok(r.get('id') and 'R' not in str(r.get('error', '')), 'MCP: アンケートはがきとして登録')
+ok([o for o in S.list_orders(0, 'x') if o['id'] == r['id']][0]['profile'] == 'enquete_hagaki', 'MCP: 種類が残る')
+ok('error' in M.register_order({'items': []}, profile='../nai'), 'MCP: 無い種類は登録しない')
 print(f'OK（{N} 件）')

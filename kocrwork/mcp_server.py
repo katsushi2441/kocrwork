@@ -41,9 +41,12 @@ def read_document(path: str, engine: str = 'paddleocr', llm: str = 'text', profi
 
 
 @mcp.tool()
-def register_order(data: dict, source: str = '', engine: str = '', llm: str = '') -> dict:
-    """取り出した注文の内容（read_document の fields）を受注台帳に登録する。設定があれば基幹へ JSON を送る。"""
-    return store.register(data, source=source, engine=engine, llm=llm, sid='mcp', by='AI（MCP）')
+def register_order(data: dict, source: str = '', engine: str = '', llm: str = '', profile: str = 'order') -> dict:
+    """取り出した内容（read_document の fields）を台帳に登録する。profile は read_document で使った書類の種類
+    （アンケートはがきなら enquete_hagaki など。種類ごとの CSV に出る）。設定があれば基幹へ JSON を送る。"""
+    if profile not in P.profiles():
+        return {'error': f'書類の種類 {profile} はありません（list_engines の profiles を見てください）'}
+    return store.register(data, source=source, profile=profile, engine=engine, llm=llm, sid='mcp', by='AI（MCP）')
 
 
 @mcp.tool()

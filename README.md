@@ -74,14 +74,14 @@ python3 -m venv --system-site-packages .venv      # PaddleOCR を共有するな
 {"mcpServers":{"kocrwork":{"command":"/path/to/kocrwork/.venv/bin/python","args":["-m","kocrwork.mcp_server"]}}}
 ```
 
-道具: `list_engines` / `read_document(path, engine, llm, profile)` / `register_order(data)` / `list_orders` / `resend_order(order_id)`。登録した人は「AI（MCP）」と残る。`KOCR_LEDGER=shared` なら画面と同じ台帳
+道具: `list_engines` / `read_document(path, engine, llm, profile)` / `register_order(data, profile)`（profile は書類の種類。アンケートはがきなら `enquete_hagaki`） / `list_orders` / `resend_order(order_id)`。登録した人は「AI（MCP）」と残る。`KOCR_LEDGER=shared` なら画面と同じ台帳
 
 ## HTTP API
 
 - `GET api/meta` … エンジン・生成AIの使い方・書類の種類・見本
 - `POST api/upload`（multipart `file`）→ `{src}`
 - `POST api/run {src, engines[], llm, profile}` → `{job}` → `GET api/job/{job}`（読み取りは時間がかかるので非同期）
-- `POST api/orders {data}` / `GET api/orders?limit=50&failed=0` / `GET api/orders.csv`（`?profile=<key>` でその種類の項目を列に） / `DELETE api/orders/{id}` / `GET api/orders/deleted` / `POST api/orders/{id}/resend`
+- `POST api/orders {data}` / `GET api/orders?limit=50&failed=0` / `GET api/orders.csv`（`?profile=<key>` でその種類の項目を列に） / `DELETE api/orders/{id}`（一覧から外す・記録は残る） / `GET api/orders/deleted` / `POST api/orders/purge {ids:[…] か profile, before:'YYYY-MM-DD'}`（中身まで消す・戻せない。読み取った内容と元のファイル名を空にし、いつ・誰が消したかだけ残す。キャンペーンが終わった個人データを消すとき） / `POST api/orders/{id}/resend`
 - 既定（`KOCR_LEDGER=viewer`）では、受注の台帳は見る人（cookie）ごとに分かれる。公開デモで他人の登録は見えない。社内で使うときは上の「社内で使うときの設定」。上げたファイルは24時間で消える。
 - 試験: `.venv/bin/python tests/test_ledger.py`（台帳・ログイン・送り直し・上限。OCR は動かさない）
 

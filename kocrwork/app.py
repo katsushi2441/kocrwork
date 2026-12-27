@@ -231,6 +231,20 @@ def deleted(req: Request):
     return {'orders': store.deleted_orders(_sid(req) or 'anon')}
 
 
+@app.post('/api/orders/purge')
+async def purge(req: Request):
+    """中身まで消す（戻せない）。{ids:[…]} か {profile:'…'} で絞り、before:'YYYY-MM-DD' でその日より前の登録だけにできる。"""
+    b = await req.json()
+    prof = str(b.get('profile') or '')
+    if prof and prof not in P.profiles():
+        raise HTTPException(404, 'その書類の種類はありません')
+    try:
+        n = store.purge(_sid(req) or 'anon', by=_user(req), ids=b.get('ids') or None, profile=prof, before=str(b.get('before') or ''))
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, str(e))
+    return {'ok': True, 'purged': n}
+
+
 @app.post('/api/orders/{oid}/resend')
 def resend(oid: int, req: Request):
     """送り先への送信をやり直す。"""

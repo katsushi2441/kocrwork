@@ -7,6 +7,7 @@
 - shared（社内で使うとき）: 全員で1つの台帳。MCP から登録した受注も同じ台帳に入る
 
 消した受注は行を残し、消した日時と人を記録する（一覧と CSV からは外れる）。
+中身まで消す（purge）と、読み取った内容と元のファイル名を空にし、いつ・誰が中身を消したかだけを残す（キャンペーンが終わった個人データを消すとき）。
 送り先への送信は KOCR_WEBHOOK_TRIES 回まで送り直し、結果を台帳に残す。失敗した受注は resend() で送り直せる。
 """
 from __future__ import annotations
@@ -22,7 +23,7 @@ import httpx
 from . import config as C
 
 SHARED = 'shared'
-_COLS = {'created_by': 'TEXT', 'deleted': 'TEXT', 'deleted_by': 'TEXT', 'hook_ok': 'INTEGER'}
+_COLS = {'created_by': 'TEXT', 'deleted': 'TEXT', 'deleted_by': 'TEXT', 'hook_ok': 'INTEGER', 'purged': 'TEXT', 'purged_by': 'TEXT'}
 
 
 def db():
@@ -107,9 +108,33 @@ def delete(oid: int, sid='local', by='') -> bool:
         return cur.rowcount > 0
 
 
+def purge(sid='local', by='', ids=None, profile='', before='') -> int:
+    """中身まで消す。読み取った内容（data）と元のファイル名（source）を空にし、消した記録（日時・人）だけを残す。
+    ids（受注IDの並び）か profile（書類の種類）の少なくとも1つで絞る。before（'YYYY-MM-DD'）を付けると、その日より前の登録だけ。
+    まだ消していない受注も、消したことにしてから中身を消す。戻せない。消した件数を返す。"""
+    if not ids and not profile:
+        raise ValueError('ids か profile で絞ってください')
+    q = 'SELECT id FROM orders WHERE sid=? AND purged IS NULL'
+    args: list = [ledger(sid)]
+    if ids:
+        ids = [int(i) for i in ids][:10000]
+        q += ' AND id IN (' + ','.join('?' * len(ids)) + ')'; args += ids
+    if profile:
+        q += ' AND profile=?'; args.append(profile)
+    if before:
+        q += ' AND created < ?'; args.append(str(before)[:10])
+    now = time.strftime('%Y-%m-%d %H:%M:%S')
+    with db() as c:
+        hit = [r[0] for r in c.execute(q, args).fetchall()]
+        for oid in hit:
+            c.execute("UPDATE orders SET data='{}', source='', purged=?, purged_by=?, "
+                      "deleted=COALESCE(deleted, ?), deleted_by=COALESCE(deleted_by, ?) WHERE id=?", (now, by, now, by, oid))
+    return len(hit)
+
+
 def deleted_orders(sid='local', limit=200) -> list[dict]:
     with db() as c:
-        rows = c.execute('SELECT id,created,created_by,deleted,deleted_by,data FROM orders WHERE sid=? AND deleted IS NOT NULL '
+        rows = c.execute('SELECT id,created,profile,created_by,deleted,deleted_by,purged,purged_by,data FROM orders WHERE sid=? AND deleted IS NOT NULL '
                          'ORDER BY deleted DESC LIMIT ?', (ledger(sid), limit)).fetchall()
     return [dict(r, data=json.loads(r['data'])) for r in rows]
 

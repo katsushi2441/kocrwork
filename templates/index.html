@@ -265,6 +265,7 @@ function register(r){
 }
 function loadOrders(){
  api('api/orders').then(function(j){
+  $('s4').lastChild.textContent=j.ledger==='shared'?'受注の一覧（全員で1つの台帳）':'受注の一覧（あなたが登録した分だけ表示）';
   $('hooknote').textContent=j.webhook?'登録した受注は、設定された送り先にも送っています。':'このデモでは外部への送信はしていません（客先では基幹システムやkintoneへ送る設定ができます）。';
   if(!j.orders.length){$('olist').innerHTML='<tr><td colspan="9" class="note">まだありません。</td></tr>';return}
   $('olist').innerHTML=j.orders.map(function(o){var d=o.data;return '<tr><td>'+o.id+'</td><td>'+esc(o.created)+'</td><td>'+esc(d.order_no)+'</td><td>'+esc(d.buyer_company)+'</td><td>'+esc(d.due_date)+'</td><td>'+(d.items||[]).length+'行</td><td>'+esc(d.total)+'</td><td class="note">'+esc(lab(o.engine))+'／'+esc((META.llm_modes[o.llm]||o.llm))+(o.created_by?'<br>登録 '+esc(o.created_by):'')+(o.webhook?'<br>'+esc(o.webhook):'')+'</td><td>'+(o.hook_ok===0?'<button class="btn ghost sm" data-resend="'+o.id+'" type="button">送り直す</button> ':'')+'<button class="btn ghost sm" data-del="'+o.id+'" type="button">消す</button></td></tr>'}).join('');
